@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Agriculture Futures Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --surface2: #222636;
+      --border: #2d3147;
+      --text: #e2e8f0;
+      --muted: #7c859a;
+      --green: #22c55e;
+      --red: #ef4444;
+      --accent: #6366f1;
+      --accent2: #8b5cf6;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+    }
+
+    /* ── Header ── */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo {
+      width: 36px;
+      height: 36px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+    }
+
+    header h1 {
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+
+    header p.subtitle {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 1px;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .live-badge {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.75rem;
+      color: var(--green);
+      background: rgba(34, 197, 94, 0.1);
+      border: 1px solid rgba(34, 197, 94, 0.3);
+      border-radius: 20px;
+      padding: 4px 10px;
+    }
+
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      background: var(--green);
+      border-radius: 50%;
+      animation: pulse 1.8s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+
+    .last-updated {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    /* ── Layout ── */
+    main {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 28px 24px;
+    }
+
+    /* ── Summary Cards ── */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 14px;
+      margin-bottom: 28px;
+    }
+
+    @media (max-width: 1100px) { .cards-grid { grid-template-columns: repeat(3, 1fr); } }
+    @media (max-width: 680px)  { .cards-grid { grid-template-columns: repeat(2, 1fr); } }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px 16px;
+      cursor: pointer;
+      transition: border-color 0.2s, transform 0.15s;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      border-radius: 12px 12px 0 0;
+    }
+
+    .card.active, .card:hover {
+      border-color: var(--accent);
+      transform: translateY(-2px);
+    }
+
+    .card.active::before { background: linear-gradient(90deg, var(--accent), var(--accent2)); }
+
+    .card-symbol {
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+
+    .card-name {
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 10px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .card-price {
+      font-size: 1.5rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-bottom: 6px;
+    }
+
+    .card-change {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+
+    .card-change.up   { color: var(--green); }
+    .card-change.down { color: var(--red); }
+
+    .mini-spark {
+      margin-top: 10px;
+      height: 36px;
+    }
+
+    /* ── Main content columns ── */
+    .content-row {
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      gap: 20px;
+      margin-bottom: 20px;
+    }
+
+    @media (max-width: 900px) { .content-row { grid-template-columns: 1fr; } }
+
+    /* ── Panel ── */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .panel-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .panel-title {
+      font-size: 0.9rem;
+      font-weight: 700;
+    }
+
+    .panel-subtitle {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .period-tabs {
+      display: flex;
+      gap: 4px;
+    }
+
+    .period-tab {
+      font-size: 0.7rem;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .period-tab.active, .period-tab:hover {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .chart-wrap {
+      padding: 16px 20px 20px;
+      height: 320px;
+    }
+
+    /* ── Stats panel ── */
+    .stats-list {
+      padding: 4px 0;
+    }
+
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 20px;
+      border-bottom: 1px solid var(--border);
+      transition: background 0.15s;
+    }
+
+    .stat-row:last-child { border-bottom: none; }
+    .stat-row:hover { background: var(--surface2); }
+
+    .stat-label {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .stat-value {
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+
+    .stat-value.up   { color: var(--green); }
+    .stat-value.down { color: var(--red); }
+
+    /* ── Table ── */
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+
+    thead th {
+      padding: 12px 16px;
+      text-align: left;
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    thead th.right { text-align: right; }
+
+    tbody tr {
+      border-bottom: 1px solid var(--border);
+      transition: background 0.12s;
+    }
+
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: var(--surface2); }
+
+    td {
+      padding: 13px 16px;
+      white-space: nowrap;
+    }
+
+    td.right { text-align: right; }
+
+    .td-name { font-weight: 600; }
+    .td-symbol { font-size: 0.7rem; color: var(--muted); margin-top: 1px; }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 0.72rem;
+      font-weight: 700;
+    }
+
+    .badge.up   { background: rgba(34, 197, 94, 0.12); color: var(--green); }
+    .badge.down { background: rgba(239, 68, 68, 0.12);  color: var(--red); }
+
+    .progress-bar-bg {
+      background: var(--surface2);
+      border-radius: 4px;
+      height: 5px;
+      width: 80px;
+      display: inline-block;
+      vertical-align: middle;
+    }
+
+    .progress-bar {
+      height: 100%;
+      border-radius: 4px;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+    }
+
+    /* ── Footer ── */
+    footer {
+      text-align: center;
+      padding: 20px;
+      font-size: 0.72rem;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+      margin-top: 8px;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="header-left">
+    <div class="logo">🌾</div>
+    <div>
+      <h1>Agriculture Futures Dashboard</h1>
+      <p class="subtitle">Top 5 Commodity Futures · Prices in USD</p>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="live-badge"><div class="live-dot"></div>Simulated Live</div>
+    <div class="last-updated" id="lastUpdated">–</div>
+  </div>
+</header>
+
+<main>
+  <!-- Summary Cards -->
+  <div class="cards-grid" id="cardsGrid"></div>
+
+  <!-- Chart + Stats -->
+  <div class="content-row">
+    <div class="panel">
+      <div class="panel-header">
+        <div>
+          <div class="panel-title" id="chartTitle">Price History</div>
+          <div class="panel-subtitle" id="chartSub">Select a commodity above</div>
+        </div>
+        <div class="period-tabs" id="periodTabs">
+          <button class="period-tab active" data-period="1d">1D</button>
+          <button class="period-tab" data-period="1w">1W</button>
+          <button class="period-tab" data-period="1m">1M</button>
+          <button class="period-tab" data-period="3m">3M</button>
+        </div>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="mainChart"></canvas>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <div>
+          <div class="panel-title" id="statsTitle">Contract Details</div>
+          <div class="panel-subtitle" id="statsSub">–</div>
+        </div>
+      </div>
+      <div class="stats-list" id="statsList"></div>
+    </div>
+  </div>
+
+  <!-- Full table -->
+  <div class="panel">
+    <div class="panel-header">
+      <div>
+        <div class="panel-title">Market Overview</div>
+        <div class="panel-subtitle">All agriculture futures at a glance</div>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Commodity</th>
+            <th class="right">Last Price</th>
+            <th class="right">Change</th>
+            <th class="right">% Change</th>
+            <th class="right">Open</th>
+            <th class="right">High</th>
+            <th class="right">Low</th>
+            <th class="right">Settlement</th>
+            <th class="right">Volume</th>
+            <th class="right">52W Range</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<footer>
+  Data is simulated for demonstration purposes only. Not financial advice. Refresh rate: 5 seconds.
+</footer>
+
+<script>
+// ─── Commodity definitions ─────────────────────────────────────────────────
+const COMMODITIES = [
+  {
+    id: 'corn',
+    name: 'Corn',
+    symbol: 'ZC',
+    exchange: 'CBOT',
+    unit: 'cents/bu',
+    contract: 'May 2026',
+    tickSize: 0.25,
+    basePrice: 487.50,
+    volatility: 0.0012,
+    low52: 418.25,
+    high52: 536.75,
+    openBase: 485.00,
+    settlementBase: 486.75,
+    volumeBase: 285430,
+  },
+  {
+    id: 'soybeans',
+    name: 'Soybeans',
+    symbol: 'ZS',
+    exchange: 'CBOT',
+    unit: 'cents/bu',
+    contract: 'May 2026',
+    tickSize: 0.25,
+    basePrice: 1062.50,
+    volatility: 0.0011,
+    low52: 948.00,
+    high52: 1198.50,
+    openBase: 1058.00,
+    settlementBase: 1060.25,
+    volumeBase: 198760,
+  },
+  {
+    id: 'wheat',
+    name: 'Wheat (SRW)',
+    symbol: 'ZW',
+    exchange: 'CBOT',
+    unit: 'cents/bu',
+    contract: 'May 2026',
+    tickSize: 0.25,
+    basePrice: 574.75,
+    volatility: 0.0015,
+    low52: 505.50,
+    high52: 648.25,
+    openBase: 571.00,
+    settlementBase: 573.00,
+    volumeBase: 142310,
+  },
+  {
+    id: 'coffee',
+    name: 'Coffee (Arabica)',
+    symbol: 'KC',
+    exchange: 'ICE',
+    unit: 'cents/lb',
+    contract: 'May 2026',
+    tickSize: 0.05,
+    basePrice: 212.35,
+    volatility: 0.0018,
+    low52: 168.50,
+    high52: 258.75,
+    openBase: 210.20,
+    settlementBase: 211.65,
+    volumeBase: 34820,
+  },
+  {
+    id: 'cotton',
+    name: 'Cotton',
+    symbol: 'CT',
+    exchange: 'ICE',
+    unit: 'cents/lb',
+    contract: 'May 2026',
+    tickSize: 0.01,
+    basePrice: 78.46,
+    volatility: 0.0014,
+    low52: 68.35,
+    high52: 92.80,
+    openBase: 77.90,
+    settlementBase: 78.12,
+    volumeBase: 25190,
+  },
+];
+
+// ─── State ─────────────────────────────────────────────────────────────────
+const state = {
+  prices: {},       // { id: currentPrice }
+  history: {},      // { id: { '1d': [...], '1w': [...], '1m': [...], '3m': [...] } }
+  selected: COMMODITIES[0].id,
+  period: '1d',
+  dayChange: {},    // { id: { change, pct } }
+};
+
+// ─── Random walk helpers ───────────────────────────────────────────────────
+function rand(min, max) { return Math.random() * (max - min) + min; }
+
+function generateHistory(base, volatility, points) {
+  const arr = [];
+  let p = base * rand(0.97, 1.03);
+  for (let i = 0; i < points; i++) {
+    p = p * (1 + rand(-volatility, volatility));
+    arr.push(+p.toFixed(2));
+  }
+  return arr;
+}
+
+function buildHistories() {
+  COMMODITIES.forEach(c => {
+    state.history[c.id] = {
+      '1d': generateHistory(c.basePrice, c.volatility * 0.5, 78),    // ~5-min bars, 6.5h
+      '1w': generateHistory(c.basePrice, c.volatility * 1.2, 35),    // daily sessions
+      '1m': generateHistory(c.basePrice, c.volatility * 2,   22),
+      '3m': generateHistory(c.basePrice, c.volatility * 3,   63),
+    };
+    const hist = state.history[c.id]['1d'];
+    state.prices[c.id] = hist[hist.length - 1];
+    const openHist = hist[0];
+    const cur = state.prices[c.id];
+    const change = cur - openHist;
+    const pct = (change / openHist) * 100;
+    state.dayChange[c.id] = { change: +change.toFixed(2), pct: +pct.toFixed(2) };
+  });
+}
+
+// ─── Time labels ──────────────────────────────────────────────────────────
+function makeLabels(period, count) {
+  const labels = [];
+  const now = new Date();
+  if (period === '1d') {
+    // 5-min bars back from now
+    for (let i = count - 1; i >= 0; i--) {
+      const d = new Date(now - i * 5 * 60 * 1000);
+      labels.push(d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+    }
+  } else if (period === '1w') {
+    for (let i = count - 1; i >= 0; i--) {
+      const d = new Date(now - i * 24 * 60 * 60 * 1000);
+      labels.push(d.toLocaleDateString([], { month: 'short', day: 'numeric' }));
+    }
+  } else if (period === '1m') {
+    for (let i = count - 1; i >= 0; i--) {
+      const d = new Date(now - i * 24 * 60 * 60 * 1000);
+      labels.push(d.toLocaleDateString([], { month: 'short', day: 'numeric' }));
+    }
+  } else {
+    for (let i = count - 1; i >= 0; i--) {
+      const d = new Date(now - i * 24 * 60 * 60 * 1000);
+      labels.push(d.toLocaleDateString([], { month: 'short', day: 'numeric' }));
+    }
+  }
+  return labels;
+}
+
+// ─── Chart ────────────────────────────────────────────────────────────────
+let mainChart = null;
+
+function initChart() {
+  const ctx = document.getElementById('mainChart').getContext('2d');
+  mainChart = new Chart(ctx, {
+    type: 'line',
+    data: { labels: [], datasets: [{ data: [], borderWidth: 2, pointRadius: 0, tension: 0.3, fill: true }] },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#1a1d27',
+          borderColor: '#2d3147',
+          borderWidth: 1,
+          titleColor: '#7c859a',
+          bodyColor: '#e2e8f0',
+          padding: 10,
+          callbacks: {
+            label: ctx => ` ${ctx.parsed.y.toFixed(2)}`,
+          },
+        },
+      },
+      scales: {
+        x: {
+          grid: { color: 'rgba(45,49,71,0.6)' },
+          ticks: { color: '#7c859a', maxTicksLimit: 8, font: { size: 10 } },
+        },
+        y: {
+          position: 'right',
+          grid: { color: 'rgba(45,49,71,0.6)' },
+          ticks: { color: '#7c859a', font: { size: 10 },
+            callback: v => v.toFixed(2),
+          },
+        },
+      },
+    },
+  });
+}
+
+function updateChart() {
+  const c = COMMODITIES.find(x => x.id === state.selected);
+  const data = state.history[state.selected][state.period];
+  const labels = makeLabels(state.period, data.length);
+  const change = state.dayChange[state.selected];
+  const isUp = change.pct >= 0;
+  const color = isUp ? '#22c55e' : '#ef4444';
+
+  mainChart.data.labels = labels;
+  mainChart.data.datasets[0].data = data;
+  mainChart.data.datasets[0].borderColor = color;
+  mainChart.data.datasets[0].backgroundColor = isUp
+    ? 'rgba(34,197,94,0.07)'
+    : 'rgba(239,68,68,0.07)';
+
+  mainChart.update('none');
+
+  document.getElementById('chartTitle').textContent = `${c.name} (${c.symbol}) — Price History`;
+  document.getElementById('chartSub').textContent = `${c.exchange} · ${c.contract} · ${c.unit}`;
+}
+
+// ─── Stats panel ──────────────────────────────────────────────────────────
+function updateStats() {
+  const c = COMMODITIES.find(x => x.id === state.selected);
+  const price = state.prices[c.id];
+  const change = state.dayChange[c.id];
+  const hist = state.history[c.id]['1d'];
+  const high = Math.max(...hist).toFixed(2);
+  const low  = Math.min(...hist).toFixed(2);
+  const vol  = (c.volumeBase + Math.round(rand(-5000, 5000))).toLocaleString();
+
+  document.getElementById('statsTitle').textContent = `${c.name} Details`;
+  document.getElementById('statsSub').textContent = `${c.symbol} · ${c.contract}`;
+
+  const rows = [
+    { label: 'Last Price',   value: price.toFixed(2),              cls: '' },
+    { label: 'Day Change',   value: `${change.change >= 0 ? '+' : ''}${change.change} (${change.pct >= 0 ? '+' : ''}${change.pct}%)`, cls: change.pct >= 0 ? 'up' : 'down' },
+    { label: 'Open',         value: c.openBase.toFixed(2),          cls: '' },
+    { label: "Today's High", value: high,                            cls: 'up' },
+    { label: "Today's Low",  value: low,                             cls: 'down' },
+    { label: 'Settlement',   value: c.settlementBase.toFixed(2),    cls: '' },
+    { label: 'Volume',       value: vol,                             cls: '' },
+    { label: 'Exchange',     value: c.exchange,                      cls: '' },
+    { label: 'Tick Size',    value: c.tickSize.toString(),           cls: '' },
+    { label: '52W High',     value: c.high52.toFixed(2),            cls: '' },
+    { label: '52W Low',      value: c.low52.toFixed(2),             cls: '' },
+    { label: 'Unit',         value: c.unit,                          cls: '' },
+  ];
+
+  document.getElementById('statsList').innerHTML = rows.map(r => `
+    <div class="stat-row">
+      <span class="stat-label">${r.label}</span>
+      <span class="stat-value ${r.cls}">${r.value}</span>
+    </div>`).join('');
+}
+
+// ─── Sparkline ────────────────────────────────────────────────────────────
+const sparkCharts = {};
+
+function renderSparkline(id, data, isUp) {
+  const canvas = document.getElementById(`spark-${id}`);
+  if (!canvas) return;
+  if (sparkCharts[id]) sparkCharts[id].destroy();
+  const color = isUp ? '#22c55e' : '#ef4444';
+  sparkCharts[id] = new Chart(canvas.getContext('2d'), {
+    type: 'line',
+    data: {
+      labels: data.map((_, i) => i),
+      datasets: [{ data, borderColor: color, borderWidth: 1.5, pointRadius: 0, fill: false, tension: 0.3 }],
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { enabled: false } },
+      scales: { x: { display: false }, y: { display: false } },
+      animation: false,
+    },
+  });
+}
+
+// ─── Cards ────────────────────────────────────────────────────────────────
+function renderCards() {
+  const grid = document.getElementById('cardsGrid');
+  grid.innerHTML = COMMODITIES.map(c => {
+    const price  = state.prices[c.id];
+    const change = state.dayChange[c.id];
+    const isUp   = change.pct >= 0;
+    const arrow  = isUp ? '▲' : '▼';
+    const cls    = isUp ? 'up' : 'down';
+    return `
+    <div class="card ${c.id === state.selected ? 'active' : ''}" data-id="${c.id}" onclick="selectCommodity('${c.id}')">
+      <div class="card-symbol">${c.symbol} · ${c.exchange}</div>
+      <div class="card-name">${c.name}</div>
+      <div class="card-price">${price.toFixed(2)}</div>
+      <div class="card-change ${cls}">${arrow} ${Math.abs(change.change).toFixed(2)} (${change.pct >= 0 ? '+' : ''}${change.pct}%)</div>
+      <div class="mini-spark"><canvas id="spark-${c.id}" height="36"></canvas></div>
+    </div>`;
+  }).join('');
+
+  COMMODITIES.forEach(c => {
+    const hist = state.history[c.id]['1d'];
+    renderSparkline(c.id, hist.slice(-20), state.dayChange[c.id].pct >= 0);
+  });
+}
+
+// ─── Table ────────────────────────────────────────────────────────────────
+function renderTable() {
+  const body = document.getElementById('tableBody');
+  body.innerHTML = COMMODITIES.map(c => {
+    const price  = state.prices[c.id];
+    const change = state.dayChange[c.id];
+    const isUp   = change.pct >= 0;
+    const cls    = isUp ? 'up' : 'down';
+    const hist   = state.history[c.id]['1d'];
+    const high   = Math.max(...hist).toFixed(2);
+    const low    = Math.min(...hist).toFixed(2);
+    const vol    = (c.volumeBase + Math.round(rand(-3000, 3000))).toLocaleString();
+    const range52Pct = Math.round(((price - c.low52) / (c.high52 - c.low52)) * 100);
+    return `
+    <tr>
+      <td>
+        <div class="td-name">${c.name}</div>
+        <div class="td-symbol">${c.symbol} · ${c.exchange} · ${c.contract}</div>
+      </td>
+      <td class="right" style="font-weight:700">${price.toFixed(2)}</td>
+      <td class="right"><span class="badge ${cls}">${change.change >= 0 ? '+' : ''}${change.change}</span></td>
+      <td class="right"><span class="badge ${cls}">${change.pct >= 0 ? '+' : ''}${change.pct}%</span></td>
+      <td class="right">${c.openBase.toFixed(2)}</td>
+      <td class="right" style="color:var(--green)">${high}</td>
+      <td class="right" style="color:var(--red)">${low}</td>
+      <td class="right">${c.settlementBase.toFixed(2)}</td>
+      <td class="right">${vol}</td>
+      <td class="right">
+        <div style="display:flex;align-items:center;gap:6px;justify-content:flex-end">
+          <span style="font-size:0.7rem;color:var(--muted)">${c.low52}</span>
+          <div class="progress-bar-bg"><div class="progress-bar" style="width:${range52Pct}%"></div></div>
+          <span style="font-size:0.7rem;color:var(--muted)">${c.high52}</span>
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+// ─── Select commodity ─────────────────────────────────────────────────────
+function selectCommodity(id) {
+  state.selected = id;
+  renderCards();
+  updateChart();
+  updateStats();
+}
+
+// ─── Period tabs ──────────────────────────────────────────────────────────
+document.getElementById('periodTabs').addEventListener('click', e => {
+  const btn = e.target.closest('.period-tab');
+  if (!btn) return;
+  document.querySelectorAll('.period-tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  state.period = btn.dataset.period;
+  updateChart();
+});
+
+// ─── Tick: simulate live price updates ───────────────────────────────────
+function tick() {
+  COMMODITIES.forEach(c => {
+    const prev = state.prices[c.id];
+    const newP = +(prev * (1 + rand(-c.volatility, c.volatility))).toFixed(2);
+    state.prices[c.id] = newP;
+
+    // append to 1d history
+    state.history[c.id]['1d'].push(newP);
+    state.history[c.id]['1d'].shift();
+
+    // recalculate day change
+    const open = state.history[c.id]['1d'][0];
+    const ch   = +(newP - open).toFixed(2);
+    const pct  = +((ch / open) * 100).toFixed(2);
+    state.dayChange[c.id] = { change: ch, pct };
+  });
+
+  renderCards();
+  renderTable();
+  if (state.period === '1d') updateChart();
+  updateStats();
+
+  document.getElementById('lastUpdated').textContent =
+    'Updated ' + new Date().toLocaleTimeString();
+}
+
+// ─── Boot ─────────────────────────────────────────────────────────────────
+buildHistories();
+renderCards();
+initChart();
+updateChart();
+updateStats();
+renderTable();
+document.getElementById('lastUpdated').textContent =
+  'Updated ' + new Date().toLocaleTimeString();
+
+setInterval(tick, 5000);
+</script>
+</body>
+</html>
